@@ -1,0 +1,56 @@
+name: CI — Backend Tests & Frontend Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    name: Backend ETL & FastAPI (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run ETL and API test suite
+        run: pytest -v backend/tests/
+
+  frontend-build:
+    name: Frontend TypeScript, Vite Build & Server Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install root server dependencies
+        run: npm ci
+
+      - name: Verify Cloud Run Express server syntax
+        run: node --check server.js
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Type-check and build frontend
+        run: npm --prefix frontend run build
