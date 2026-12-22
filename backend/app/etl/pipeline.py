@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Optional, Union
 
@@ -25,6 +26,7 @@ class EtlResult:
     filas_cargadas: int
     duplicados_eliminados: int
     estado: str
+    fecha_ejecucion: datetime
     detalle_error: Optional[str] = None
 
 
@@ -32,6 +34,7 @@ def run_etl_pipeline(
     file_path: Union[str, Path],
     *,
     skiprows: Optional[int] = None,
+    original_filename: Optional[str] = None,
     database_url: Optional[str] = None,
     session_factory: Optional[sessionmaker[Session]] = None,
 ) -> EtlResult:
@@ -48,7 +51,7 @@ def run_etl_pipeline(
     relanza la excepción para que el llamador decida cómo responder.
     """
     path = Path(file_path)
-    nombre_archivo = path.name
+    nombre_archivo = original_filename or path.name
 
     # Resolver la fábrica de sesiones y asegurar que el esquema exista
     if session_factory is not None:
@@ -107,5 +110,6 @@ def run_etl_pipeline(
         filas_cargadas=etl_run.filas_cargadas,
         duplicados_eliminados=etl_run.duplicados_eliminados,
         estado=etl_run.estado,
+        fecha_ejecucion=etl_run.fecha_ejecucion,
         detalle_error=etl_run.detalle_error,
     )

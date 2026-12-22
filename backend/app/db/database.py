@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Generator, Optional
 
 from dotenv import load_dotenv
 from sqlalchemy import Engine, create_engine
@@ -67,3 +67,12 @@ def init_db(db_engine: Optional[Engine] = None) -> None:
 
     target_engine = db_engine or engine
     Base.metadata.create_all(bind=target_engine)
+
+
+def get_db() -> Generator[Session, None, None]:
+    """Dependencia de FastAPI que provee una sesión de BD y la cierra al finalizar."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
