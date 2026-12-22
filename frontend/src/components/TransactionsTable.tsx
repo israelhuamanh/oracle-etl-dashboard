@@ -93,7 +93,7 @@ export function TransactionsTable({
             <UploadCloud className="h-6 w-6" />
           </div>
           <h4 className="text-sm font-semibold text-slate-900">
-            Todavía no hay datos cargados en el Data Mart
+            Todavía no hay transacciones cargadas
           </h4>
           <p className="mt-1 max-w-md text-xs text-slate-500">
             Importa el archivo exportado desde Oracle Cloud (

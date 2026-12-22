@@ -3,22 +3,29 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  ExternalLink,
   FileSpreadsheet,
   Loader2,
   ShieldCheck,
   UploadCloud,
   X,
 } from 'lucide-react'
-import { ApiError, formatDateTime, uploadFile } from '../services/apiClient'
+import { formatDateTime } from '../services/apiClient'
+import { processAndUploadFile } from '../services/etlService'
+import {
+  auth,
+  AuthPopupFallbackError,
+  signInWithGoogle,
+} from '../services/firebase'
 import type { UploadResponse } from '../types/api'
 
 interface UploadPanelProps {
-  onUploadComplete: (succeeded: boolean) => void
+  nextRunNumber: number
   onNavigateDashboard: () => void
 }
 
 export function UploadPanel({
-  onUploadComplete,
+  nextRunNumber,
   onNavigateDashboard,
 }: UploadPanelProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -28,11 +35,13 @@ export function UploadPanel({
   const [isUploading, setIsUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [popupFallbackUrl, setPopupFallbackUrl] = useState<string | null>(null)
 
   const handleFileSelection = (file: File | null) => {
     setSelectedFile(file)
     setUploadResult(null)
     setErrorMessage(null)
+    setPopupFallbackUrl(null)
   }
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -61,20 +70,30 @@ export function UploadPanel({
     setIsUploading(true)
     setUploadResult(null)
     setErrorMessage(null)
+    setPopupFallbackUrl(null)
 
     try {
-      const result = await uploadFile(selectedFile, skiprows)
+      let currentUser = auth.currentUser
+      if (!currentUser) {
+        currentUser = await signInWithGoogle()
+      }
+
+      const result = await processAndUploadFile(
+        selectedFile,
+        skiprows,
+        currentUser.uid,
+        nextRunNumber,
+      )
       setUploadResult(result)
-      onUploadComplete(true)
     } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorMessage(err.detail)
+      if (err instanceof AuthPopupFallbackError) {
+        setErrorMessage(err.message)
+        setPopupFallbackUrl(err.standaloneUrl)
       } else if (err instanceof Error) {
         setErrorMessage(err.message)
       } else {
-        setErrorMessage('Error inesperado al subir el archivo al servidor.')
+        setErrorMessage('Error inesperado al procesar el archivo.')
       }
-      onUploadComplete(false)
     } finally {
       setIsUploading(false)
     }
@@ -84,6 +103,7 @@ export function UploadPanel({
     setSelectedFile(null)
     setUploadResult(null)
     setErrorMessage(null)
+    setPopupFallbackUrl(null)
     if (inputRef.current) {
       inputRef.current.value = ''
     }
@@ -99,13 +119,14 @@ export function UploadPanel({
           <p className="mt-1 text-sm text-slate-500">
             Arrastra un archivo <span className="font-mono text-slate-700">.csv</span>,{' '}
             <span className="font-mono text-slate-700">.xlsx</span> o{' '}
-            <span className="font-mono text-slate-700">.xls</span>. El pipeline valida
-            columnas, limpia nulos y aplica UPSERT idempotente sin duplicar registros.
+            <span className="font-mono text-slate-700">.xls</span>. El sistema valida
+            las 12 columnas obligatorias, normaliza nulos y evita duplicados de forma
+            idempotente.
           </p>
         </div>
         <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          Carga atómica con rollback ante error
+          Carga segura con validación previa
         </div>
       </div>
 
@@ -197,7 +218,7 @@ export function UploadPanel({
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-2xs transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
             <p className="mt-1 text-[11px] text-slate-500">
-              Útil cuando el reporte Excel de Oracle incluye filas de encabezado previas.
+              Útil cuando el reporte Excel incluye filas de encabezado previas.
             </p>
           </div>
 
@@ -305,15 +326,27 @@ export function UploadPanel({
         >
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <h3 className="text-sm font-semibold text-rose-900">
                 Error al validar o procesar el archivo
               </h3>
               <p className="text-sm text-rose-800">{errorMessage}</p>
-              <p className="text-xs text-rose-700/90">
-                La operación fue revertida de forma segura: los datos previos en el
-                dashboard permanecen intactos.
-              </p>
+              {popupFallbackUrl ? (
+                <a
+                  href={popupFallbackUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                >
+                  Open in Browser to Sign In
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <p className="text-xs text-rose-700/90">
+                  La operación fue revertida de forma segura: los datos previos en el
+                  dashboard permanecen intactos.
+                </p>
+              )}
             </div>
           </div>
         </div>

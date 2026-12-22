@@ -1,0 +1,159 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection transacciones (ID: "{ownerId}_{id_transaccion}") -> fields:
+//   ownerId: string (required, immutable, 1..128), id_transaccion: string (required, immutable, 1..64),
+//   fecha_emision: string (required, 1..64), mes: string (required, YYYY-MM, 7),
+//   area: string (required, 1..100), centro_costo: string (required, 1..100),
+//   proveedor: string (required, 1..255), descripcion: string (optional, 0..500),
+//   estado: string (required, 1..50), moneda: string (required, 1..10),
+//   monto_neto: number (required), igv: number (required), monto_total: number (required),
+//   usuario_crea: string (optional, 0..100), updated_at: string (required, 1..64)
+// - Collection etl_runs (ID: auto-generated) -> fields:
+//   ownerId: string (required, immutable, 1..128), run_number: int (required, >= 1),
+//   nombre_archivo: string (required, 1..255), fecha_ejecucion: string (required, 1..64),
+//   filas_leidas: int (required, >= 0), filas_cargadas: int (required, >= 0),
+//   duplicados_eliminados: int (required, >= 0), estado: string (required, 'OK' | 'ERROR'),
+//   detalle_error: string (optional, 0..1000)
+//
+// Access Matrix:
+// - transacciones -> get/list: owner (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner (request.resource.data.ownerId == request.auth.uid);
+//   update: owner (immutable: ownerId, id_transaccion; mutable: transaction fields + updated_at);
+//   delete: owner (resource.data.ownerId == request.auth.uid)
+// - etl_runs -> get/list: owner (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner (request.resource.data.ownerId == request.auth.uid);
+//   update/delete: denied (append-only audit log)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isValidTransaccion(data) {
+      return hasRequiredFields([
+          'ownerId',
+          'id_transaccion',
+          'fecha_emision',
+          'mes',
+          'area',
+          'centro_costo',
+          'proveedor',
+          'estado',
+          'moneda',
+          'monto_neto',
+          'igv',
+          'monto_total',
+          'updated_at'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId',
+          'id_transaccion',
+          'fecha_emision',
+          'mes',
+          'area',
+          'centro_costo',
+          'proveedor',
+          'descripcion',
+          'estado',
+          'moneda',
+          'monto_neto',
+          'igv',
+          'monto_total',
+          'usuario_crea',
+          'updated_at'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.id_transaccion, 64)
+        && isNonEmptyString(data.fecha_emision, 64)
+        && data.mes is string
+        && data.mes.size() == 7
+        && data.mes.matches("^[0-9]{4}-[0-9]{2}$")
+        && isNonEmptyString(data.area, 100)
+        && isNonEmptyString(data.centro_costo, 100)
+        && isNonEmptyString(data.proveedor, 255)
+        && (!('descripcion' in data) || (data.descripcion is string && data.descripcion.size() <= 500))
+        && isNonEmptyString(data.estado, 50)
+        && isNonEmptyString(data.moneda, 10)
+        && data.monto_neto is number
+        && data.igv is number
+        && data.monto_total is number
+        && (!('usuario_crea' in data) || (data.usuario_crea is string && data.usuario_crea.size() <= 100))
+        && isNonEmptyString(data.updated_at, 64);
+    }
+
+    function isValidEtlRun(data) {
+      return hasRequiredFields([
+          'ownerId',
+          'run_number',
+          'nombre_archivo',
+          'fecha_ejecucion',
+          'filas_leidas',
+          'filas_cargadas',
+          'duplicados_eliminados',
+          'estado'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId',
+          'run_number',
+          'nombre_archivo',
+          'fecha_ejecucion',
+          'filas_leidas',
+          'filas_cargadas',
+          'duplicados_eliminados',
+          'estado',
+          'detalle_error'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && data.run_number is int
+        && data.run_number >= 1
+        && isNonEmptyString(data.nombre_archivo, 255)
+        && isNonEmptyString(data.fecha_ejecucion, 64)
+        && data.filas_leidas is int
+        && data.filas_leidas >= 0
+        && data.filas_cargadas is int
+        && data.filas_cargadas >= 0
+        && data.duplicados_eliminados is int
+        && data.duplicados_eliminados >= 0
+        && data.estado in ['OK', 'ERROR']
+        && (!('detalle_error' in data) || (data.detalle_error is string && data.detalle_error.size() <= 1000));
+    }
+
+    match /transacciones/{transaccionId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidTransaccion(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'id_transaccion'])
+        && isValidTransaccion(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /etl_runs/{runId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidEtlRun(request.resource.data);
+      allow update, delete: if false;
+    }
+  }
+}

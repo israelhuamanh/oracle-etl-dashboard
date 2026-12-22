@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "Transaccion": {
+      "title": "Transacción de Oracle Cloud",
+      "description": "Registro financiero normalizado y deduplicado importado desde una exportación de Oracle Cloud.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del usuario autenticado propietario del registro.",
+          "maxLength": 128
+        },
+        "id_transaccion": {
+          "type": "string",
+          "description": "Identificador único de la orden o transacción (ej. OC-2026-0001).",
+          "maxLength": 64
+        },
+        "fecha_emision": {
+          "type": "string",
+          "description": "Fecha y hora de emisión en formato ISO 8601.",
+          "maxLength": 64
+        },
+        "mes": {
+          "type": "string",
+          "description": "Periodo mensual derivado en formato YYYY-MM.",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "area": {
+          "type": "string",
+          "description": "Área organizacional responsable del gasto.",
+          "maxLength": 100
+        },
+        "centro_costo": {
+          "type": "string",
+          "description": "Centro de costo normalizado ('SIN_ASIGNAR' si venía vacío).",
+          "maxLength": 100
+        },
+        "proveedor": {
+          "type": "string",
+          "description": "Nombre del proveedor normalizado ('SIN_ASIGNAR' si venía vacío).",
+          "maxLength": 255
+        },
+        "descripcion": {
+          "type": "string",
+          "description": "Descripción opcional de la transacción.",
+          "maxLength": 500
+        },
+        "estado": {
+          "type": "string",
+          "description": "Estado de aprobación (APROBADO, PENDIENTE, EN_REVISION, ANULADO).",
+          "maxLength": 50
+        },
+        "moneda": {
+          "type": "string",
+          "description": "Código de moneda (PEN, USD).",
+          "maxLength": 10
+        },
+        "monto_neto": {
+          "type": "number",
+          "description": "Monto neto redondeado a 2 decimales."
+        },
+        "igv": {
+          "type": "number",
+          "description": "Impuesto IGV redondeado a 2 decimales."
+        },
+        "monto_total": {
+          "type": "number",
+          "description": "Monto total redondeado a 2 decimales."
+        },
+        "usuario_crea": {
+          "type": "string",
+          "description": "Usuario creador en Oracle Cloud.",
+          "maxLength": 100
+        },
+        "updated_at": {
+          "type": "string",
+          "description": "Fecha y hora de última actualización en formato ISO 8601.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "ownerId",
+        "id_transaccion",
+        "fecha_emision",
+        "mes",
+        "area",
+        "centro_costo",
+        "proveedor",
+        "estado",
+        "moneda",
+        "monto_neto",
+        "igv",
+        "monto_total",
+        "updated_at"
+      ]
+    },
+    "EtlRun": {
+      "title": "Ejecución ETL",
+      "description": "Registro de auditoría de cada carga de archivo procesada (éxito o error controlado).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del usuario autenticado que ejecutó la carga.",
+          "maxLength": 128
+        },
+        "run_number": {
+          "type": "integer",
+          "description": "Número secuencial de ejecución del usuario."
+        },
+        "nombre_archivo": {
+          "type": "string",
+          "description": "Nombre original del archivo CSV/Excel cargado.",
+          "maxLength": 255
+        },
+        "fecha_ejecucion": {
+          "type": "string",
+          "description": "Fecha y hora de ejecución en formato ISO 8601.",
+          "maxLength": 64
+        },
+        "filas_leidas": {
+          "type": "integer",
+          "description": "Total de filas crudas leídas del archivo."
+        },
+        "filas_cargadas": {
+          "type": "integer",
+          "description": "Total de registros únicos persistidos."
+        },
+        "duplicados_eliminados": {
+          "type": "integer",
+          "description": "Cantidad de duplicados descartados por id_transaccion."
+        },
+        "estado": {
+          "type": "string",
+          "description": "Resultado de la ejecución ('OK' o 'ERROR').",
+          "maxLength": 20
+        },
+        "detalle_error": {
+          "type": "string",
+          "description": "Mensaje descriptivo en caso de error de validación.",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "ownerId",
+        "run_number",
+        "nombre_archivo",
+        "fecha_ejecucion",
+        "filas_leidas",
+        "filas_cargadas",
+        "duplicados_eliminados",
+        "estado"
+      ]
+    }
+  },
+  "firestore": {
+    "/transacciones/{transaccionId}": {
+      "schema": "Transaccion",
+      "description": "Transacciones financieras normalizadas por usuario (UPSERT idempotente)."
+    },
+    "/etl_runs/{runId}": {
+      "schema": "EtlRun",
+      "description": "Historial de auditoría de ejecuciones ETL por usuario."
+    }
+  }
+}

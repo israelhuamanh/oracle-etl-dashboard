@@ -1,7 +1,6 @@
 import {
   CheckCircle2,
   Clock,
-  RefreshCw,
   XCircle,
 } from 'lucide-react'
 import { formatDateTime } from '../services/apiClient'
@@ -9,15 +8,9 @@ import type { EtlRunItem } from '../types/api'
 
 interface EtlHistoryTableProps {
   runs: EtlRunItem[]
-  isLoading: boolean
-  onRefresh: () => void
 }
 
-export function EtlHistoryTable({
-  runs,
-  isLoading,
-  onRefresh,
-}: EtlHistoryTableProps) {
+export function EtlHistoryTable({ runs }: EtlHistoryTableProps) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -26,20 +19,9 @@ export function EtlHistoryTable({
             Historial de Ejecuciones ETL
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            Auditoría en tiempo real de cargas exitosas y errores controlados desde{' '}
-            <span className="font-mono text-xs text-slate-700">/api/v1/etl-runs</span>.
+            Auditoría en tiempo real de cargas exitosas y errores controlados.
           </p>
         </div>
-        <button
-          id="btn-refresh-runs"
-          type="button"
-          onClick={onRefresh}
-          disabled={isLoading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          Actualizar
-        </button>
       </div>
 
       {runs.length === 0 ? (
@@ -49,7 +31,8 @@ export function EtlHistoryTable({
             Aún no hay ejecuciones registradas
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Sube tu primer archivo de Oracle Cloud para visualizar la auditoría ETL.
+            Sube tu primer archivo de Oracle Cloud para visualizar el historial de
+            auditoría.
           </p>
         </div>
       ) : (
@@ -71,7 +54,7 @@ export function EtlHistoryTable({
               {runs.map((run) => {
                 const isOk = run.estado === 'OK'
                 return (
-                  <tr key={run.id} className="transition-colors hover:bg-slate-50/80">
+                  <tr key={`${run.id}-${run.fecha_ejecucion}`} className="transition-colors hover:bg-slate-50/80">
                     <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold text-slate-600 tabular-nums">
                       #{run.id}
                     </td>
