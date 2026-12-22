@@ -11,6 +11,8 @@
 
 Sistema web automatizado para la ingesta, validación, limpieza, almacenamiento idempotente y visualización ejecutiva de exportaciones de **Oracle Cloud** (`.csv`, `.xlsx`, `.xls`), diseñado bajo una **arquitectura de pipeline desacoplado por capas** y con **separación financiera estricta por moneda (`PEN` y `USD`)**.
 
+**Demo en vivo (Google Cloud Run):** https://oracle-etl-dashboard-947379232853.us-east1.run.app
+
 ---
 
 ## Características Principales
