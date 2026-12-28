@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ExternalLink } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import {
   collection,
@@ -12,6 +12,7 @@ import { ChartsSection } from './components/ChartsSection'
 import { EtlHistoryTable } from './components/EtlHistoryTable'
 import { FilterBar } from './components/FilterBar'
 import { KpiCards } from './components/KpiCards'
+import { LoginScreen } from './components/LoginScreen'
 import { Navbar } from './components/Navbar'
 import { TransactionsTable } from './components/TransactionsTable'
 import { UploadPanel } from './components/UploadPanel'
@@ -48,7 +49,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
-  const [authBannerError, setAuthBannerError] = useState<{
+  const [isSigningIn, setIsSigningIn] = useState(false)
+  const [authError, setAuthError] = useState<{
     message: string
     standaloneUrl?: string
   } | null>(null)
@@ -88,11 +90,16 @@ export default function App() {
       if (!currentUser) {
         setAllTransactions([])
         setEtlRuns([])
+        setFilters(INITIAL_FILTERS)
+        setSearchInput('')
+        setDebouncedSearch('')
+        setPage(1)
+        setActiveTab('dashboard')
         setIsLoadingData(false)
         return
       }
 
-      setAuthBannerError(null)
+      setAuthError(null)
       setIsLoadingData(true)
 
       const txQuery = query(
@@ -186,23 +193,27 @@ export default function App() {
   )
 
   const handleSignIn = async () => {
-    setAuthBannerError(null)
+    if (isSigningIn) return
+    setAuthError(null)
+    setIsSigningIn(true)
     try {
       await signInWithGoogle()
     } catch (err) {
       if (err instanceof AuthPopupFallbackError) {
-        setAuthBannerError({
+        setAuthError({
           message: err.message,
           standaloneUrl: err.standaloneUrl,
         })
       } else if (err instanceof Error) {
-        setAuthBannerError({ message: err.message })
+        setAuthError({ message: err.message })
       }
+    } finally {
+      setIsSigningIn(false)
     }
   }
 
   const handleSignOut = async () => {
-    setAuthBannerError(null)
+    setAuthError(null)
     await signOutUser()
   }
 
@@ -221,6 +232,29 @@ export default function App() {
     setSearchInput('')
     setDebouncedSearch('')
     setPage(1)
+  }
+
+  // 1. Verificación inicial de sesión sin parpadeo del contenido privado
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-slate-600">
+        <Loader2 className="h-7 w-7 animate-spin text-slate-700" />
+        <p className="mt-3 text-sm font-medium">Verificando sesión...</p>
+      </div>
+    )
+  }
+
+  // 2. Pantalla obligatoria de login antes de acceder al dashboard y carga de archivos
+  if (!user) {
+    return (
+      <LoginScreen
+        isSigningIn={isSigningIn}
+        error={authError}
+        onSignIn={() => {
+          void handleSignIn()
+        }}
+      />
+    )
   }
 
   const hasAnyDataInDb = allTransactions.length > 0
@@ -244,34 +278,6 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {authBannerError && (
-          <div
-            role="alert"
-            className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-              <div>
-                <p className="font-semibold">Inicio de sesión requerido</p>
-                <p className="mt-0.5 text-xs text-amber-800">
-                  {authBannerError.message}
-                </p>
-              </div>
-            </div>
-            {authBannerError.standaloneUrl && (
-              <a
-                href={authBannerError.standaloneUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-              >
-                Open in Browser to Sign In
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            )}
-          </div>
-        )}
-
         {activeTab === 'dashboard' ? (
           <div className="space-y-6">
             <div>
