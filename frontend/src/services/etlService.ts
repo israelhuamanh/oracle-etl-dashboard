@@ -411,6 +411,27 @@ export async function processAndUploadFile(
   }
 }
 
+export async function clearUserTransactions(
+  ownerId: string,
+  txIds: string[],
+): Promise<void> {
+  if (txIds.length === 0) return
+  const CHUNK_SIZE = 450
+  try {
+    for (let i = 0; i < txIds.length; i += CHUNK_SIZE) {
+      const chunk = txIds.slice(i, i + CHUNK_SIZE)
+      const batch = writeBatch(db)
+      for (const txId of chunk) {
+        const txRef = doc(db, 'transacciones', makeSafeDocId(ownerId, txId))
+        batch.delete(txRef)
+      }
+      await batch.commit()
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, 'transacciones')
+  }
+}
+
 export function computeKpisFromTransactions(
   allTransactions: TransaccionItem[],
   filters: DashboardFilters,

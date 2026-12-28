@@ -3,14 +3,18 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Download,
   ExternalLink,
   FileSpreadsheet,
   Loader2,
   ShieldCheck,
+  Sparkles,
+  Trash2,
   UploadCloud,
   X,
 } from 'lucide-react'
 import { formatDateTime } from '../services/apiClient'
+import { buildSampleCsvFile, downloadSampleCsvFile } from '../services/demoData'
 import { processAndUploadFile } from '../services/etlService'
 import {
   auth,
@@ -21,11 +25,15 @@ import type { UploadResponse } from '../types/api'
 
 interface UploadPanelProps {
   nextRunNumber: number
+  hasExistingData: boolean
+  onClearData: () => Promise<void>
   onNavigateDashboard: () => void
 }
 
 export function UploadPanel({
   nextRunNumber,
+  hasExistingData,
+  onClearData,
   onNavigateDashboard,
 }: UploadPanelProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -33,6 +41,7 @@ export function UploadPanel({
   const [skiprows, setSkiprows] = useState<number>(0)
   const [isDragging, setIsDragging] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
+  const [isClearing, setIsClearing] = useState(false)
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [popupFallbackUrl, setPopupFallbackUrl] = useState<string | null>(null)
@@ -63,10 +72,7 @@ export function UploadPanel({
     setIsDragging(false)
   }
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!selectedFile || isUploading) return
-
+  const executeFileUpload = async (fileToProcess: File, rowsToSkip: number) => {
     setIsUploading(true)
     setUploadResult(null)
     setErrorMessage(null)
@@ -79,8 +85,8 @@ export function UploadPanel({
       }
 
       const result = await processAndUploadFile(
-        selectedFile,
-        skiprows,
+        fileToProcess,
+        rowsToSkip,
         currentUser.uid,
         nextRunNumber,
       )
@@ -99,6 +105,31 @@ export function UploadPanel({
     }
   }
 
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!selectedFile || isUploading) return
+    await executeFileUpload(selectedFile, skiprows)
+  }
+
+  const handleQuickDemoLoad = async () => {
+    if (isUploading) return
+    const sampleFile = buildSampleCsvFile()
+    setSelectedFile(sampleFile)
+    await executeFileUpload(sampleFile, 0)
+  }
+
+  const handleClearAll = async () => {
+    if (isClearing || isUploading) return
+    setIsClearing(true)
+    setUploadResult(null)
+    setErrorMessage(null)
+    try {
+      await onClearData()
+    } finally {
+      setIsClearing(false)
+    }
+  }
+
   const clearSelection = () => {
     setSelectedFile(null)
     setUploadResult(null)
@@ -111,7 +142,7 @@ export function UploadPanel({
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
             Importar Exportación de Oracle Cloud
@@ -127,6 +158,52 @@ export function UploadPanel({
         <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
           Carga segura con validación previa
+        </div>
+      </div>
+
+      {/* Barra rápida de demostración */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/50 px-4 py-3">
+        <p className="text-xs text-slate-700">
+          <span className="font-semibold text-slate-900">Modo demostración:</span>{' '}
+          prueba la carga automatizada en 1 clic o descarga la plantilla CSV con las 12
+          columnas de Oracle Cloud.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-upload-quick-demo"
+            type="button"
+            disabled={isUploading}
+            onClick={() => {
+              void handleQuickDemoLoad()
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-blue-700 disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Probar con datos de ejemplo (1 clic)
+          </button>
+          <button
+            id="btn-download-sample-csv"
+            type="button"
+            onClick={downloadSampleCsvFile}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Descargar CSV de muestra
+          </button>
+          {hasExistingData && (
+            <button
+              id="btn-clear-user-data"
+              type="button"
+              disabled={isClearing || isUploading}
+              onClick={() => {
+                void handleClearAll()
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {isClearing ? 'Vaciando...' : 'Vaciar transacciones'}
+            </button>
+          )}
         </div>
       </div>
 

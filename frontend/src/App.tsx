@@ -16,9 +16,12 @@ import { LoginScreen } from './components/LoginScreen'
 import { Navbar } from './components/Navbar'
 import { TransactionsTable } from './components/TransactionsTable'
 import { UploadPanel } from './components/UploadPanel'
+import { buildSampleCsvFile } from './services/demoData'
 import {
+  clearUserTransactions,
   computeKpisFromTransactions,
   filterAndPaginateTransactions,
+  processAndUploadFile,
 } from './services/etlService'
 import {
   auth,
@@ -50,6 +53,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [isSigningIn, setIsSigningIn] = useState(false)
+  const [isLoadingDemo, setIsLoadingDemo] = useState(false)
   const [authError, setAuthError] = useState<{
     message: string
     standaloneUrl?: string
@@ -234,6 +238,29 @@ export default function App() {
     setPage(1)
   }
 
+  const nextRunNumber =
+    etlRuns.reduce((max, run) => (run.id > max ? run.id : max), 0) + 1
+
+  const handleLoadDemoDataFromDashboard = async () => {
+    if (!user || isLoadingDemo) return
+    setIsLoadingDemo(true)
+    try {
+      const sampleFile = buildSampleCsvFile()
+      await processAndUploadFile(sampleFile, 0, user.uid, nextRunNumber)
+    } finally {
+      setIsLoadingDemo(false)
+    }
+  }
+
+  const handleClearUserData = async () => {
+    if (!user) return
+    await clearUserTransactions(
+      user.uid,
+      allTransactions.map((t) => t.id_transaccion),
+    )
+    handleClearAllFiltersAndSearch()
+  }
+
   // 1. Verificación inicial de sesión sin parpadeo del contenido privado
   if (authLoading) {
     return (
@@ -259,8 +286,6 @@ export default function App() {
 
   const hasAnyDataInDb = allTransactions.length > 0
   const latestRun = etlRuns.length > 0 ? etlRuns[0] : null
-  const nextRunNumber =
-    etlRuns.reduce((max, run) => (run.id > max ? run.id : max), 0) + 1
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -318,6 +343,10 @@ export default function App() {
               hasAnyDataInDb={hasAnyDataInDb}
               onNavigateUpload={() => setActiveTab('upload')}
               onClearAllFilters={handleClearAllFiltersAndSearch}
+              onLoadDemoData={() => {
+                void handleLoadDemoDataFromDashboard()
+              }}
+              isLoadingDemo={isLoadingDemo}
             />
           </div>
         ) : (
@@ -334,6 +363,8 @@ export default function App() {
 
             <UploadPanel
               nextRunNumber={nextRunNumber}
+              hasExistingData={hasAnyDataInDb}
+              onClearData={handleClearUserData}
               onNavigateDashboard={() => setActiveTab('dashboard')}
             />
 

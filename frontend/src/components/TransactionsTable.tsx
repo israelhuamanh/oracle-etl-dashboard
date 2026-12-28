@@ -1,12 +1,16 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   FileSearch,
+  Loader2,
   Search,
+  Sparkles,
   UploadCloud,
   X,
 } from 'lucide-react'
 import { formatCurrency, formatDateShort } from '../services/apiClient'
+import { downloadSampleCsvFile } from '../services/demoData'
 import type { PaginatedTransaccionesResponse } from '../types/api'
 
 interface TransactionsTableProps {
@@ -18,6 +22,8 @@ interface TransactionsTableProps {
   hasAnyDataInDb: boolean
   onNavigateUpload: () => void
   onClearAllFilters: () => void
+  onLoadDemoData: () => void
+  isLoadingDemo?: boolean
 }
 
 const STATUS_BADGE_CLASSES: Record<string, string> = {
@@ -36,6 +42,8 @@ export function TransactionsTable({
   hasAnyDataInDb,
   onNavigateUpload,
   onClearAllFilters,
+  onLoadDemoData,
+  isLoadingDemo = false,
 }: TransactionsTableProps) {
   const items = data?.items ?? []
   const total = data?.total ?? 0
@@ -96,20 +104,50 @@ export function TransactionsTable({
             Todavía no hay transacciones cargadas
           </h4>
           <p className="mt-1 max-w-md text-xs text-slate-500">
-            Importa el archivo exportado desde Oracle Cloud (
-            <span className="font-mono text-slate-700">oracle_cloud_export.csv</span> o{' '}
-            <span className="font-mono text-slate-700">.xlsx</span>) para poblar los KPIs,
-            gráficos y la tabla de detalle.
+            Prueba el dashboard al instante con el dataset de demostración en 1 clic, o
+            sube tu propio reporte exportado desde Oracle Cloud (
+            <span className="font-mono text-slate-700">.csv</span> /{' '}
+            <span className="font-mono text-slate-700">.xlsx</span>).
           </p>
-          <button
-            id="btn-empty-go-upload"
-            type="button"
-            onClick={onNavigateUpload}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
-          >
-            <UploadCloud className="h-4 w-4" />
-            Ir a Cargar Datos
-          </button>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              id="btn-empty-load-demo"
+              type="button"
+              disabled={isLoadingDemo}
+              onClick={onLoadDemoData}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isLoadingDemo ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Cargando ejemplo...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Probar con datos de ejemplo (1 clic)
+                </>
+              )}
+            </button>
+            <button
+              id="btn-empty-go-upload"
+              type="button"
+              onClick={onNavigateUpload}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
+            >
+              <UploadCloud className="h-4 w-4" />
+              Ir a Cargar Datos
+            </button>
+            <button
+              id="btn-empty-download-sample"
+              type="button"
+              onClick={downloadSampleCsvFile}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Descargar CSV de muestra
+            </button>
+          </div>
         </div>
       ) : !isLoading && items.length === 0 ? (
         /* Estado vacío por filtros */
